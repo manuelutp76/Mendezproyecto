@@ -24,34 +24,9 @@ export async function obtenerToken(correo, licencia) {
 }
 
 
+// Consulta los datos del alumno dueño del token
 export async function obtenerPerfil() {
-  const token = localStorage.getItem('token')
-
-  if (!token) {
-    throw new Error('No hay token guardado. Inicia sesión primero.')
-  }
-
-  const respuesta = await fetch(`${API_URL}/me`, {
-    method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    }
-  })
-
-  const datos = await respuesta.json()
-
-  if (respuesta.status === 401) {
-    localStorage.removeItem('token')
-    throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
-  }
-
-  if (!respuesta.ok) {
-    throw new Error(datos.error || 'No se pudo consultar el perfil')
-  }
-
-  return datos
+  return peticionConToken('/me')
 }
 
 
@@ -62,14 +37,24 @@ async function peticionConToken(ruta, opciones = {}) {
     throw new Error('No hay token guardado. Inicia sesión primero.')
   }
 
-  const respuesta = await fetch(`${API_URL}${ruta}`, {
-    ...opciones,
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    }
-  })
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
+      ...opciones,
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    })
+  } catch {
+    // fetch falla si no hay red y tampoco hay una copia guardada
+    throw new Error(
+      navigator.onLine
+        ? 'No se pudo conectar con la API. Intenta de nuevo.'
+        : 'Sin conexión y sin datos guardados para esta consulta.'
+    )
+  }
 
   if (respuesta.status === 401) {
     localStorage.removeItem('token')
@@ -82,12 +67,12 @@ async function peticionConToken(ruta, opciones = {}) {
 
   const datos = await respuesta.json()
 
- if (!respuesta.ok) {
-const error = new Error(datos.error || `Error ${respuesta.status}`)
-// En los errores 422 la API envía los mensajes de cada campo en "details"
-error.detalles = datos.details || {}
-throw error
-}
+  if (!respuesta.ok) {
+    const error = new Error(datos.error || `Error ${respuesta.status}`)
+    // En los errores 422 la API envía los mensajes de cada campo en "details"
+    error.detalles = datos.details || {}
+    throw error
+  }
 
   return datos
 }
@@ -110,23 +95,29 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
 export async function obtenerItem(id) {
   return peticionConToken(`/items/${id}`)
 }
+
+
 // Crea un item nuevo
 export async function crearItem(datos) {
-return peticionConToken('/items', {
-method: 'POST',
-body: JSON.stringify(datos)
-})
+  return peticionConToken('/items', {
+    method: 'POST',
+    body: JSON.stringify(datos)
+  })
 }
+
+
 // Actualiza un item existente
 export async function actualizarItem(id, datos) {
-return peticionConToken(`/items/${id}`, {
-method: 'PATCH',
-body: JSON.stringify(datos)
-})
+  return peticionConToken(`/items/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(datos)
+  })
 }
+
+
 // Elimina un item
 export async function eliminarItem(id) {
-return peticionConToken(`/items/${id}`, {
-method: 'DELETE'
-})
+  return peticionConToken(`/items/${id}`, {
+    method: 'DELETE'
+  })
 }
